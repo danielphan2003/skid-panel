@@ -41,7 +41,6 @@ export type OAuthConfigLoadError = 'loading' | 'unsupported' | 'load' | null;
 
 export const QUOTA_PROVIDER_TYPES = new Set<QuotaProviderType>([
   'meta',
-  'antigravity',
   'claude',
   'codex',
   'devin',

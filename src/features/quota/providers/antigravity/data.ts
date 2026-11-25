@@ -26,11 +26,8 @@ import {
   buildAntigravityQuotaGroups,
   createStatusError,
   getStatusFromError,
-  isAntigravityFile,
-  isDisabledAuthFile,
 } from '@/utils/quota';
-import { normalizeAuthIndex } from '@/utils/authIndex';
-import type { QuotaProviderData } from '../types';
+import { normalizeAuthIndex } from '@/utils/authIndex';import type { QuotaProviderData } from '../types';
 
 export type AntigravityQuotaData = {
   groups: AntigravityQuotaGroup[];
@@ -202,7 +199,11 @@ const fetchAntigravityQuota = async (
 export const ANTIGRAVITY_CONFIG: QuotaProviderData<AntigravityQuotaState, AntigravityQuotaData> = {
   type: 'antigravity',
   i18nPrefix: 'antigravity_quota',
-  filterFn: (file) => isAntigravityFile(file) && !isDisabledAuthFile(file),
+  // Google flags accounts that call Antigravity's internal quota APIs and
+  // exposes no quota API to external clients (pingdotgg/t3code#43026), so the
+  // card is never selected or fetched. Keep the code for when ACP reports
+  // limits.
+  filterFn: () => false,
   fetchQuota: fetchAntigravityQuota,
   storeSelector: (state) => state.antigravityQuota,
   storeSetter: 'setAntigravityQuota',
