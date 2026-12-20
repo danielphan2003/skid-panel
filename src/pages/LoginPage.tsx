@@ -14,6 +14,7 @@ import { isSupportedLanguage } from '@/utils/language';
 import { INLINE_LOGO_JPEG } from '@/assets/logoInline';
 import type { ApiError } from '@/types';
 import { LegacyBackendError } from '@/services/api/legacyBackendProbe';
+import { skidAccountApi } from '@/services/api/skidAccount';
 import { DotMatrixHero } from './login/DotMatrixHero';
 import { LoginForm } from './login/LoginForm';
 import { resolveLoginRedirect } from '@/router/loginRedirect';
@@ -123,6 +124,11 @@ export function LoginPage() {
   );
   const [autoLoginSuccess, setAutoLoginSuccess] = useState(false);
   const [error, setError] = useState('');
+  const [oidcAdmin, setOidcAdmin] = useState<{ enabled: boolean; name: string }>({
+    enabled: false,
+    name: 'SSO',
+  });
+  const oidcHandledRef = useRef('');
 
   const startReveal = useLoginTransitionStore((state) => state.startReveal);
   const exitTimersRef = useRef<number[]>([]);
@@ -198,6 +204,56 @@ export function LoginPage() {
     init();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    const baseToUse = apiBase ? normalizeApiBase(apiBase) : detectedBase;
+    let cancelled = false;
+    void skidAccountApi.oidcConfig(baseToUse).then((cfg) => {
+      if (!cancelled) setOidcAdmin({ enabled: cfg.adminEnabled, name: cfg.name });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [apiBase, detectedBase]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(
+      location.search.startsWith('?') ? location.search.slice(1) : location.search
+    );
+    const oidcError = (params.get('oidc_error') ?? '').trim();
+    if (oidcError) {
+      navigate('/login', { replace: true });
+      setError(`SSO sign-in failed (${oidcError})`);
+      return;
+    }
+    const oidcCode = (params.get('oidc_code') ?? '').trim();
+    if (!oidcCode || oidcHandledRef.current === oidcCode) return;
+    oidcHandledRef.current = oidcCode;
+    const baseToUse = apiBase ? normalizeApiBase(apiBase) : detectedBase;
+    navigate('/login', { replace: true });
+    setPhase('connecting');
+    setError('');
+    void skidAccountApi
+      .exchangeOidc(oidcCode, baseToUse)
+      .then(async (res) => {
+        if (res.mode !== 'admin') {
+          throw new Error('Invalid SSO response');
+        }
+        await login({
+          apiBase: baseToUse,
+          managementKey: res.token,
+          rememberPassword: false,
+        });
+        setPhase('success');
+        leaveTo(redirectTarget, getLoginTransitionTimings(prefersReducedMotion()).successHold);
+      })
+      .catch((err: unknown) => {
+        const message = getLocalizedErrorMessage(err, t);
+        setPhase('idle');
+        setError(message);
+        showNotification(`${t('notification.login_failed')}: ${message}`, 'error');
+      });
+  }, [apiBase, detectedBase, leaveTo, location.search, login, navigate, redirectTarget, showNotification, t]);
 
   const handleSubmit = useCallback(async () => {
     if (phase !== 'idle') return;
@@ -306,6 +362,18 @@ export function LoginPage() {
                 onRememberPasswordChange={setRememberPassword}
                 onSubmit={handleSubmit}
               />
+              {oidcAdmin.enabled && (
+                <button
+                  type="button"
+                  className={styles.accountLink}
+                  onClick={() => {
+                    const baseToUse = apiBase ? normalizeApiBase(apiBase) : detectedBase;
+                    window.location.assign(skidAccountApi.oidcStartUrl('admin', baseToUse));
+                  }}
+                >
+                  {`Sign in with ${oidcAdmin.name}`}
+                </button>
+              )}
               <a className={styles.accountLink} href="#/account">
                 {t('account.user_sign_in')}
               </a>

@@ -53,6 +53,43 @@ export function AccountPage() {
   }, [signedOut]);
 
   useEffect(() => {
+    const params = new URLSearchParams(
+      location.search.startsWith('?') ? location.search.slice(1) : location.search
+    );
+    const oidcError = (params.get('oidc_error') ?? '').trim();
+    if (oidcError) {
+      navigate('/account', { replace: true });
+      signedOut(`SSO sign-in failed (${oidcError})`);
+      return;
+    }
+    const oidcCode = (params.get('oidc_code') ?? '').trim();
+    if (oidcCode) {
+      if (verifying.current === `oidc:${oidcCode}`) return;
+      verifying.current = `oidc:${oidcCode}`;
+      const current = beginAccountChange();
+      accountSession.clear();
+      navigate('/account', { replace: true });
+      skidAccountApi
+        .exchangeOidc(oidcCode)
+        .then((res) => {
+          if (!current()) return;
+          if (res.mode !== 'account') {
+            signedOut('Invalid SSO response');
+            return;
+          }
+          accountSession.set(res.session);
+          setUser(res.user);
+          setPhase('signed-in');
+        })
+        .finally(() => {
+          verifying.current = '';
+        })
+        .catch((err: unknown) => {
+          if (!current()) return;
+          signedOut(err instanceof Error ? err.message : String(err));
+        });
+      return;
+    }
     const token = tokenFromSearch(location.search);
     if (!token) {
       // A sign-in from a link is still being checked.
@@ -116,6 +153,16 @@ function EmailSignIn({ notice }: { notice: string }) {
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState('');
   const [failure, setFailure] = useState('');
+  const [oidc, setOidc] = useState<{ enabled: boolean; name: string }>({
+    enabled: false,
+    name: 'SSO',
+  });
+
+  useEffect(() => {
+    void skidAccountApi.oidcConfig().then((cfg) => {
+      if (cfg.enabled) setOidc({ enabled: true, name: cfg.name });
+    });
+  }, []);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -138,6 +185,16 @@ function EmailSignIn({ notice }: { notice: string }) {
         <h1>{t('account.sign_in_title')}</h1>
         <p className={styles.muted}>{t('account.sign_in_desc')}</p>
         {notice && <div className={styles.notice}>{notice}</div>}
+        {oidc.enabled && (
+          <Button
+            type="button"
+            onClick={() => {
+              window.location.assign(skidAccountApi.oidcStartUrl('account'));
+            }}
+          >
+            {`Sign in with ${oidc.name}`}
+          </Button>
+        )}
         <form className={styles.form} onSubmit={(e) => void submit(e)} noValidate>
           <Input
             label={t('account.email')}
