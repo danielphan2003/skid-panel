@@ -58,6 +58,18 @@ export interface SkidKey {
   windows: QuotaWindow[];
 }
 
+export interface OidcClient {
+  id: string;
+  label: string;
+  kind: MachineKind | '';
+  os: string;
+  ip: string;
+  userAgent: string;
+  firstSeen: string;
+  lastSeen: string;
+  disabled: boolean;
+}
+
 export interface SkidUser {
   id: string;
   email: string;
@@ -68,6 +80,7 @@ export interface SkidUser {
   limits: Limits;
   windows: QuotaWindow[];
   keys: SkidKey[];
+  oidcClients: OidcClient[];
 }
 
 export interface UsageBucket {
@@ -207,9 +220,26 @@ export function normalizeKey(value: unknown): SkidKey | null {
   };
 }
 
+export function normalizeOidcClient(value: unknown): OidcClient | null {
+  if (!isObject(value) || !str(value.id)) return null;
+  const kind = str(value.kind);
+  return {
+    id: str(value.id),
+    label: str(value.label),
+    kind: isMachineKind(kind) ? kind : '',
+    os: str(value.os),
+    ip: str(value.ip),
+    userAgent: str(value.user_agent),
+    firstSeen: str(value.first_seen),
+    lastSeen: str(value.last_seen),
+    disabled: value.disabled === true,
+  };
+}
+
 export function normalizeUser(value: unknown): SkidUser | null {
   if (!isObject(value) || !str(value.id)) return null;
   const keys = Array.isArray(value.keys) ? value.keys : [];
+  const oidcClients = Array.isArray(value.oidc_clients) ? value.oidc_clients : [];
   return {
     id: str(value.id),
     email: str(value.email),
@@ -220,6 +250,9 @@ export function normalizeUser(value: unknown): SkidUser | null {
     limits: normalizeLimits(value.limits),
     windows: normalizeWindows(value.windows),
     keys: keys.map(normalizeKey).filter((k): k is SkidKey => k !== null),
+    oidcClients: oidcClients
+      .map(normalizeOidcClient)
+      .filter((c): c is OidcClient => c !== null),
   };
 }
 

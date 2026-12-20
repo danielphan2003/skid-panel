@@ -20,6 +20,7 @@ import { useConfigStore, useNotificationStore } from '@/stores';
 import { UsagePanel, WindowMeters } from './components/bits';
 import { UserEditorModal } from './components/editors';
 import { KeysSection, type KeyOps } from './components/KeysSection';
+import { OidcClientsSection, type OidcClientOps } from './components/OidcClientsSection';
 import type { ModelOption, SkidUser, UsageRange } from './model';
 import styles from './users.module.scss';
 
@@ -133,6 +134,7 @@ export function UsersPage() {
               {u.name && <span className={styles.muted}>{u.email}</span>}
               <span className={styles.muted}>
                 {t('users.keys_title', { count: u.keys.length })}
+                {u.oidcClients.length > 0 ? ` · ${u.oidcClients.length} OIDC` : ''}
                 {u.scope ? ` · ${t('users.key_scoped')}` : ''}
               </span>
             </button>
@@ -226,9 +228,21 @@ function UserDetail({
     }),
     [user.id]
   );
+  const oidcOps = useMemo<OidcClientOps>(
+    () => ({
+      update: (clientId, patch) => skidUsersApi.updateOidcClient(user.id, clientId, patch),
+      remove: (clientId) => skidUsersApi.removeOidcClient(user.id, clientId),
+    }),
+    [user.id]
+  );
   const loadUsage = useCallback((range: UsageRange) => ops.usage(range), [ops]);
   return (
     <div className={styles.detail}>
+      <OidcClientsSection
+        clients={user.oidcClients}
+        ops={oidcOps}
+        onChanged={onChanged}
+      />
       <KeysSection
         asAdmin
         keys={user.keys}

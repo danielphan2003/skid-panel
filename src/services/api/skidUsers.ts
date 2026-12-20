@@ -81,6 +81,15 @@ export const skidUsersApi = {
   removeKey: (userId: string, keyId: string) =>
     apiClient.delete(`/skid/users/${enc(userId)}/keys/${enc(keyId)}`),
 
+  updateOidcClient: (
+    userId: string,
+    clientId: string,
+    patch: { disabled?: boolean; label?: string }
+  ) => apiClient.patch(`/skid/users/${enc(userId)}/oidc-clients/${enc(clientId)}`, patch),
+
+  removeOidcClient: (userId: string, clientId: string) =>
+    apiClient.delete(`/skid/users/${enc(userId)}/oidc-clients/${enc(clientId)}`),
+
   async usage(userId: string, range: UsageRange, keyId?: string) {
     const params: Record<string, string> = { range };
     if (keyId) params.key = keyId;

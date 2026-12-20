@@ -236,6 +236,11 @@ export const skidAccountApi = {
 
   removeKey: (id: string) => call('DELETE', `/keys/${encodeURIComponent(id)}`),
 
+  updateOidcClient: (id: string, patch: { disabled?: boolean; label?: string }) =>
+    call('PATCH', `/oidc/clients/${encodeURIComponent(id)}`, patch),
+
+  removeOidcClient: (id: string) => call('DELETE', `/oidc/clients/${encodeURIComponent(id)}`),
+
   async usage(range: UsageRange, keyId?: string) {
     const params = new URLSearchParams({ range });
     if (keyId) params.set('key', keyId);

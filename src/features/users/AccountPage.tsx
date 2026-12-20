@@ -14,6 +14,7 @@ import {
 } from '@/services/api/skidAccount';
 import { UsagePanel, WindowMeters } from './components/bits';
 import { KeysSection, type KeyOps } from './components/KeysSection';
+import { OidcClientsSection, type OidcClientOps } from './components/OidcClientsSection';
 import { tokenFromSearch, type ModelOption, type SkidUser, type UsageRange } from './model';
 import styles from './users.module.scss';
 
@@ -258,6 +259,13 @@ function AccountView({
     }),
     [guard]
   );
+  const oidcOps = useMemo<OidcClientOps>(
+    () => ({
+      update: skidAccountApi.updateOidcClient,
+      remove: skidAccountApi.removeOidcClient,
+    }),
+    []
+  );
   const loadUsage = useCallback((range: UsageRange) => ops.usage(range), [ops]);
 
   return (
@@ -277,6 +285,16 @@ function AccountView({
         <Card title={t('account.limits_title')}>
           <p className={styles.muted}>{t('account.limits_desc')}</p>
           <WindowMeters windows={user.windows} />
+        </Card>
+        <Card>
+          <OidcClientsSection
+            clients={user.oidcClients}
+            ops={oidcOps}
+            onChanged={() => {
+              setRevision((r) => r + 1);
+              onChanged();
+            }}
+          />
         </Card>
         <Card>
           <KeysSection
